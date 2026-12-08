@@ -21,6 +21,48 @@ function estimatedLines(value, capacity) {
   return Math.ceil(units / capacity);
 }
 
+export function validateSourceMap(plan, manifest) {
+  if (plan.sourceMap === undefined) return { status: 'not_audited' };
+  requireThat(Array.isArray(plan.sourceMap), 'sourceMap must be an array.');
+  const materials = new Map();
+  for (const file of manifest.shared_files || []) if (file.role === 'material') materials.set(file.path, null);
+  for (const chapter of manifest.chapters) {
+    for (const file of chapter.files || []) if (file.role === 'material') materials.set(file.path, chapter.folder);
+  }
+  const mapped = new Map();
+  const counts = { used: 0, reference_only: 0, excluded: 0 };
+  for (const entry of plan.sourceMap) {
+    requireThat(entry && typeof entry === 'object' && !Array.isArray(entry), 'sourceMap entries must be objects.');
+    requireThat(materials.has(entry.path), `Unknown material in sourceMap: ${entry.path}`);
+    requireThat(!mapped.has(entry.path), `Duplicate material in sourceMap: ${entry.path}`);
+    requireThat(['used', 'reference_only', 'excluded'].includes(entry.disposition), `Invalid source disposition: ${entry.path}`);
+    const allowed = new Set(['path', 'disposition', 'slides', 'reason']);
+    for (const key of Object.keys(entry)) requireThat(allowed.has(key), `Unknown sourceMap field: ${key}`);
+    if (entry.disposition === 'used') {
+      requireThat(Array.isArray(entry.slides) && entry.slides.length > 0, `Used material needs slide assignments: ${entry.path}`);
+      requireThat(new Set(entry.slides).size === entry.slides.length, `Duplicate slide assignment: ${entry.path}`);
+      for (const number of entry.slides) {
+        requireThat(Number.isInteger(number) && number >= 1 && number <= plan.slides.length, `Invalid source slide: ${entry.path}`);
+        const chapter = materials.get(entry.path);
+        requireThat(chapter === null || plan.slides[number - 1].chapter === chapter, `Source assigned outside its chapter: ${entry.path}`);
+      }
+    } else {
+      text(entry.reason, `Reason for ${entry.path}`, 2000);
+      requireThat(entry.slides === undefined, `Unused material cannot list slides: ${entry.path}`);
+    }
+    counts[entry.disposition]++;
+    mapped.set(entry.path, entry);
+  }
+  const missing = [...materials.keys()].filter(file => !mapped.has(file));
+  requireThat(missing.length === 0, `Unaccounted source materials: ${missing.join(', ')}`);
+  for (const [index, slide] of plan.slides.entries()) {
+    if (!slide.image) continue;
+    const entry = mapped.get(slide.image.replaceAll('\\', '/'));
+    requireThat(entry?.disposition === 'used' && entry.slides.includes(index + 1), `Image missing from sourceMap slide ${index + 1}: ${slide.image}`);
+  }
+  return { status: 'complete', total: materials.size, ...counts };
+}
+
 export function validatePlan(plan, manifest) {
   text(plan.title, 'Presentation title', 250);
   requireThat(Array.isArray(plan.slides) && plan.slides.length > 0, 'slides must be a nonempty array.');
@@ -70,6 +112,7 @@ export function validatePlan(plan, manifest) {
     for (const key of Object.keys(s)) requireThat(allowed.has(key), `${label}: unknown field ${key}.`);
   }
   requireThat(covered.size === chapters.length, `Missing chapters: ${chapters.filter(c => !covered.has(c)).join(', ')}`);
+  return validateSourceMap(plan, manifest);
 }
 
 async function imageData(root, relative, page, notices) {
@@ -103,7 +146,7 @@ export async function render(rootArg, planPath, outputName = 'presentation.pptx'
   const manifest = JSON.parse((await fs.readFile(path.join(root, '.folder2slides', 'manifest.json'), 'utf8')).replace(/^\uFEFF/, ''));
   requireThat(await fs.realpath(manifest.root) === root, 'Manifest belongs to another working folder; scan this folder again.');
   const plan = JSON.parse((await fs.readFile(planPath, 'utf8')).replace(/^\uFEFF/, ''));
-  validatePlan(plan, manifest);
+  const sourceCoverage = validatePlan(plan, manifest);
   const theme = { fontFace: 'Aptos', accent: '008000', background: 'FFFFFF', text: '17212B', ...plan.theme };
   text(theme.fontFace, 'Font face', 100);
   for (const field of ['accent', 'background', 'text']) requireThat(/^[0-9a-f]{6}$/i.test(theme[field]), `Invalid ${field} color.`);
@@ -115,6 +158,7 @@ export async function render(rootArg, planPath, outputName = 'presentation.pptx'
   pptx.lang = plan.language || 'en-US';
   pptx.theme = { headFontFace: theme.fontFace, bodyFontFace: theme.fontFace, lang: pptx.lang };
   const notices = [];
+  if (sourceCoverage.status === 'not_audited') notices.push('Source coverage not audited: add sourceMap to account for every material.');
   const addText = (slide, value, options) => slide.addText(value, { fontFace: theme.fontFace, color: theme.text, margin: 0, breakLine: false, valign: 'top', ...options });
   for (const [i, s] of plan.slides.entries()) {
     const slide = pptx.addSlide();
@@ -145,13 +189,15 @@ export async function render(rootArg, planPath, outputName = 'presentation.pptx'
     }
     if (s.chapter) addText(slide, s.chapter, { x: 0.7, y: 7.12, w: 10.8, h: 0.2, fontSize: 10, color: theme.accent });
     if (s.layout !== 'cover') addText(slide, String(i + 1), { x: 12.0, y: 7.08, w: 0.6, h: 0.25, fontSize: 11, align: 'right' });
-    const notes = [s.notes || '', s.sources?.length ? `Sources\n${s.sources.join('\n')}` : ''].filter(Boolean).join('\n\n');
+    const mappedSources = (plan.sourceMap || []).filter(entry => entry.disposition === 'used' && entry.slides.includes(i + 1)).map(entry => entry.path);
+    const sources = [...new Set([...(s.sources || []), ...mappedSources])];
+    const notes = [s.notes || '', sources.length ? `Sources\n${sources.join('\n')}` : ''].filter(Boolean).join('\n\n');
     if (notes) slide.addNotes(notes);
   }
   // Build completely before reserving the destination. Exclusive creation prevents overwrites.
   const buffer = await pptx.write({ outputType: 'nodebuffer' });
   await fs.writeFile(output, buffer, { flag: 'wx' });
-  return { output, slides: plan.slides.length, notices };
+  return { output, slides: plan.slides.length, sourceCoverage, notices };
 }
 
 async function main() {

@@ -9,6 +9,8 @@ Provide a working-folder path, organize materials into numbered chapter folders,
 - Recognizes names such as `1`, `01`, `Slide_2`, `Chapter-3 Background`, `Section_4`, and `Module_10`.
 - Sorts chapters numerically: `1, 2, 10`.
 - Treats each folder as a chapter that can contain multiple slides.
+- Groups related files by topic and narrative purpose; a slide may combine sources, and a source may span slides.
+- Accounts for every material with slide assignments or a documented reason for retaining it only as reference or excluding it.
 - Reads optional overall and chapter-specific instructions.
 - Supports TXT, Markdown, PDF, PNG, JPG/JPEG, SVG, and TIF/TIFF materials.
 - Produces native editable PowerPoint text and layout objects, with sources in speaker notes.
@@ -110,6 +112,8 @@ Save an editable PPTX directly in that folder.
 
 The agent scans the folders, reads the sources, authors a slide plan in chapter order, generates `presentation.pptx`, and checks the result. Intermediate files stay in `<working-folder>/.folder2slides/`. Use a fresh output filename for revisions.
 
+Within each chapter, the agent organizes sources around the audience's questions rather than filename order. A question, method, main result, supporting check, and limitation can become separate slides even when they share one folder. Related text and images can be combined; redundant or irrelevant files need not appear on slides. New plans include a `sourceMap` that accounts for every material and identifies the slides that use it, or records why it is reference-only or excluded. The renderer verifies this accounting and chapter assignments, but the agent still reviews narrative coherence and factual accuracy. Older plans without a map still render with an explicit coverage warning.
+
 ### Run the helpers manually
 
 Run these commands from the installed skill directory:
@@ -161,7 +165,7 @@ python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 ```
 
-Tests cover chapter naming and order, duplicate detection, instruction selection, nested discovery, PDF extraction, real PPTX output, editable text and notes, PNG/JPEG/SVG/TIFF handling, chapter-order and density errors, path containment, source preservation, and overwrite prevention. Install both Node and development Python dependencies to run the full integration test.
+Tests cover chapter naming and order, duplicate detection, instruction selection, nested discovery, PDF extraction, real PPTX output, editable text and notes, PNG/JPEG/SVG/TIFF handling, chapter-order and density errors, path containment, source preservation, and overwrite prevention. Multi-file tests cover 24 materials distributed over multiple slides, shared source assignments across slides, omission detection, source-to-chapter assignments, unused-material reasons, and automatic source notes. Install both Node and development Python dependencies to run the full integration tests.
 
 ## Repository contents
 
