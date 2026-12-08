@@ -1,0 +1,8 @@
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+.test-output/
+dist/
+demo/
+.folder2slides/

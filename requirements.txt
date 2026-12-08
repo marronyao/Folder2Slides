@@ -1,0 +1,2 @@
+# PDF extraction is optional for text/image-only projects.
+pypdf>=6.0,<7

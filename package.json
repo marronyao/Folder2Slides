@@ -1,0 +1,11 @@
+{
+  "name": "folder2slides-skill",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Local chapter-folder discovery and editable PowerPoint rendering helpers for an agent skill.",
+  "engines": { "node": ">=20" },
+  "dependencies": { "pptxgenjs": "4.0.1", "sharp": "0.34.5" },
+  "scripts": { "test": "python -m unittest discover -s tests -v" }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Folder2Slides"
+  short_description: "Build editable PowerPoint decks from chapter folders"
+  default_prompt: "Use $folder2slides to build an editable local PPTX from the Windows working folder I specify, preserving numbered chapter order and following the text instructions."
