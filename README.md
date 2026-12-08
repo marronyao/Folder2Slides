@@ -29,7 +29,29 @@ PowerPoint is not required to generate a PPTX. PowerPoint or another compatible 
 
 The helper scripts are portable, but the intended workflow is a user-selected Windows working folder. A remote-only Work session cannot access a `D:\...` path merely because it appears in a prompt.
 
-## Install in Codex
+## Copy-paste installation prompt
+
+Copy the entire prompt below into **ChatGPT Work with local execution tools** or **Codex**. It asks the agent to fetch, install, and verify the skill in one request. No source-folder path is needed until you generate a presentation.
+
+```text
+Install the Folder2Slides skill from https://github.com/marronyao/folder2slides using the latest main branch.
+
+The skill is at the repository root: SKILL.md, agents/, scripts/, references/, package.json, package-lock.json, and requirements.txt belong together. Do not look for a nested skills/folder2slides directory.
+
+First check whether this session supports persistent skill installation, local filesystem access, and command execution. If it does, inspect the repository instructions and use the host's supported skill installer or installation mechanism. For Codex, prefer its skill installer when available; otherwise clone or download the repository into a supported user skill directory under the name folder2slides. For ChatGPT Work, use its supported registration/import mechanism; do not assume that copying files alone registers a skill.
+
+Preserve any existing installation or local edits. Reuse an up-to-date installation; update an older clean installation only through a supported non-destructive method. Do not create duplicate installations or overwrite unrelated files.
+
+Check for Python 3.10+ and Node.js 20+. In the installed skill directory, run npm ci and install requirements.txt with the host's selected Python environment or an isolated virtual environment. Do not install dependencies in a presentation source folder. If a runtime is missing, report exactly what is needed rather than claiming success.
+
+Verify SKILL.md and the required resources, test the Python PDF import and Node dependency imports, and confirm the installation location and version. If persistent registration is supported, complete it and report any required next-turn or restart step. Do not generate a presentation yet.
+
+If this chat cannot install persistent skills or access my local computer, explain that limitation and give the shortest supported route to a local-capable ChatGPT Work or Codex session. Do not claim that a temporary download is a completed installation.
+```
+
+An ordinary ChatGPT web conversation may lack persistent skill installation and local command execution. A prompt cannot enable those capabilities or bypass host permissions. The one-request installation works only when the host provides the required tools and access; dependency downloads also require network access.
+
+## Install in Codex manually
 
 Clone this repository into your user skill directory and install its dependencies:
 
